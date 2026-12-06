@@ -18,6 +18,13 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+$WebResources = Join-Path $RootDir "src\main\resources\web"
+if (Test-Path $WebResources) {
+    $OutWeb = Join-Path $OutMain "web"
+    New-Item -ItemType Directory -Force -Path $OutWeb | Out-Null
+    Copy-Item -Path (Join-Path $WebResources "*") -Destination $OutWeb -Recurse -Force
+}
+
 $TestSources = Get-ChildItem -Path (Join-Path $RootDir "src\test\java") -Recurse -Filter "*.java" | ForEach-Object { $_.FullName }
 if ($TestSources) {
     Write-Host "Compiling test sources ($($TestSources.Count) files)..."

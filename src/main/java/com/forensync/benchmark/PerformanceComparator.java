@@ -20,6 +20,11 @@ import java.util.List;
  */
 public final class PerformanceComparator {
 
+    @FunctionalInterface
+    public interface ProgressListener {
+        void onPhase(String phase, String detail);
+    }
+
     public record ComparisonReport(
             TriageConfig config,
             long discoveryDurationNanos,
@@ -47,11 +52,17 @@ public final class PerformanceComparator {
     }
 
     public ComparisonReport compare(TriageConfig config) throws IOException {
+        return compare(config, null);
+    }
+
+    public ComparisonReport compare(TriageConfig config, ProgressListener listener) throws IOException {
+        notifyListener(listener, "DISCOVERING", "Discovering evidence files in " + config.targetDirectory());
         long startDiscovery = System.nanoTime();
         List<Path> files = FileDiscovery.discoverFiles(config.targetDirectory());
         long discoveryNanos = System.nanoTime() - startDiscovery;
 
         if (config.includeWarmup() && !files.isEmpty()) {
+            notifyListener(listener, "WARMUP", "Warming up JVM and filesystem cache across " + files.size() + " files");
             // Warm up all engines on a small slice for JIT compilation, plus full dataset via last engine for fair OS cache
             List<Path> warmupSlice = files.subList(0, Math.min(files.size(), 16));
             for (TriageEngine engine : engines) {
@@ -62,9 +73,11 @@ public final class PerformanceComparator {
 
         List<BenchmarkResult> averagedResults = new ArrayList<>(engines.size());
         for (TriageEngine engine : engines) {
+            notifyListener(listener, engine.mode().name(), "Executing " + engine.mode().getDisplayName());
             averagedResults.add(runAveraged(engine, files, config));
         }
 
+        notifyListener(listener, "VERIFYING", "Computing speedup, efficiency, and cross-engine equivalence");
         long sequentialTotalNanos = averagedResults.isEmpty()
                 ? 1L
                 : Math.max(1L, averagedResults.get(0).totalDurationNanos());
@@ -85,6 +98,12 @@ public final class PerformanceComparator {
                 normalized,
                 equivalence
         );
+    }
+
+    private static void notifyListener(ProgressListener listener, String phase, String detail) {
+        if (listener != null) {
+            listener.onPhase(phase, detail);
+        }
     }
 
     private BenchmarkResult runAveraged(TriageEngine engine, List<Path> files, TriageConfig config) {

@@ -28,7 +28,8 @@ public final class TestRunner {
                 MergeSortTest.class,
                 EngineEquivalenceTest.class,
                 PerformanceComparatorTest.class,
-                ReportExporterTest.class
+                ReportExporterTest.class,
+                DashboardServerTest.class
         );
 
         int passed = 0;

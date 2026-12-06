@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForenSync — Digital Forensics Triage &amp; Performance Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Dark Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L4 5v6c0 5.55 3.84 10.74 8 12 4.16-1.26 8-6.45 8-12V5l-8-3z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">ForenSync</div>
+          <div class="brand-sub">Evidence Triage Suite</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Dashboard Views">
+        <button class="nav-item active" data-section="overview">
+          <span class="nav-icon">◈</span>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-section="evidence">
+          <span class="nav-icon">◫</span>
+          <span>Evidence Management</span>
+        </button>
+        <button class="nav-item" data-section="hashing">
+          <span class="nav-icon">#</span>
+          <span>Hash Verification</span>
+        </button>
+        <button class="nav-item" data-section="metadata">
+          <span class="nav-icon">▤</span>
+          <span>Metadata Analysis</span>
+        </button>
+        <button class="nav-item" data-section="keywords">
+          <span class="nav-icon">⌕</span>
+          <span>Keyword Search</span>
+        </button>
+        <button class="nav-item" data-section="timeline">
+          <span class="nav-icon">◷</span>
+          <span>Timeline Analysis</span>
+        </button>
+        <button class="nav-item" data-section="performance">
+          <span class="nav-icon">⚡</span>
+          <span>Performance Analytics</span>
+        </button>
+        <button class="nav-item" data-section="reports">
+          <span class="nav-icon">⬇</span>
+          <span>Reports (PDF / CSV)</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sys-badge">
+          <span class="dot" id="sidebarStatusDot"></span>
+          <span id="sidebarStatusText">IDLE</span>
+        </div>
+        <div class="sys-meta" id="systemSpecs">Java 21 · Detecting cores...</div>
+      </div>
+    </aside>
+
+    <!-- Light/Dark Mixed Workspace -->
+    <main class="main-area">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Forensic Triage Overview</h1>
+          <p class="subtitle" id="caseHeaderMeta">No case executed yet — upload evidence, generate sample data, or enter a target directory.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-green" id="quickSampleBtn" title="Generate synthetic forensic dataset and run all 3 engines">
+            Generate Sample &amp; Run
+          </button>
+          <button class="btn btn-blue" id="quickRunBtn" title="Run Sequential, Threads+Queue, and Fork/Join triage on active target">
+            Run Triage Benchmark
+          </button>
+        </div>
+      </header>
+
+      <!-- Dark Telemetry Status Banner -->
+      <section class="status-banner" id="statusBanner">
+        <div class="status-left">
+          <span class="status-pill" id="statusPhasePill">IDLE</span>
+          <span class="status-msg" id="statusMessage">Waiting for evidence target.</span>
+        </div>
+        <div class="pipeline-steps" id="pipelineSteps">
+          <span class="pipe-step" data-phase="DISCOVERING">Discovery</span>
+          <span class="pipe-step" data-phase="SEQUENTIAL">Sequential</span>
+          <span class="pipe-step" data-phase="THREAD_QUEUE">Threads+Queue</span>
+          <span class="pipe-step" data-phase="FORK_JOIN">Fork/Join</span>
+          <span class="pipe-step" data-phase="EXPORTING">PDF/CSV Export</span>
+          <span class="pipe-step" data-phase="COMPLETED">Verified</span>
+        </div>
+      </section>
+
+      <!-- 1. Overview -->
+      <section class="view-section active" id="section-overview">
+        <div class="kpi-grid">
+          <article class="kpi-card accent-blue">
+            <div class="kpi-label">Total Evidence Files</div>
+            <div class="kpi-value" id="kpiTotalFiles">0</div>
+            <div class="kpi-foot" id="kpiTotalBytes">0 B discovered</div>
+          </article>
+          <article class="kpi-card accent-green">
+            <div class="kpi-label">Processed Files</div>
+            <div class="kpi-value" id="kpiProcessedFiles">0</div>
+            <div class="kpi-foot" id="kpiEquivBadge">Awaiting run</div>
+          </article>
+          <article class="kpi-card accent-blue">
+            <div class="kpi-label">Matching Files</div>
+            <div class="kpi-value" id="kpiMatchingFiles">0</div>
+            <div class="kpi-foot">Files with keyword hits</div>
+          </article>
+          <article class="kpi-card accent-green">
+            <div class="kpi-label">Keyword Hits</div>
+            <div class="kpi-value" id="kpiKeywordHits">0</div>
+            <div class="kpi-foot" id="kpiActiveKeywords">No active keywords</div>
+          </article>
+          <article class="kpi-card accent-blue">
+            <div class="kpi-label">Total Timeline Events</div>
+            <div class="kpi-value" id="kpiTimelineEvents">0</div>
+            <div class="kpi-foot">Chronologically sorted</div>
+          </article>
+        </div>
+
+        <div class="charts-grid">
+          <article class="panel dark-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Sequential vs. Parallel Execution</h2>
+                <p class="panel-sub">Total runtime (ms) &amp; speedup across Sequential, Threads+Queue, and Fork/Join</p>
+              </div>
+              <span class="badge" id="bestSpeedupBadge">—</span>
+            </div>
+            <div class="chart-box" id="perfBarChart"></div>
+          </article>
+
+          <article class="panel dark-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Evidence File Categories</h2>
+                <p class="panel-sub">Magic-byte &amp; metadata classification breakdown</p>
+              </div>
+              <span class="badge" id="categoryCountBadge">0 types</span>
+            </div>
+            <div class="doughnut-layout">
+              <div id="categoryDoughnutChart"></div>
+              <div class="legend-list" id="categoryLegend"></div>
+            </div>
+          </article>
+        </div>
+
+        <div class="charts-grid">
+          <article class="panel dark-panel">
+            <div class="panel-header">
+              <div>
+                <h2>Forensic Timeline Distribution</h2>
+                <p class="panel-sub">Chronological density of CREATED, MODIFIED, ACCESSED &amp; KEYWORD_HIT events</p>
+              </div>
+              <button class="btn-link light-link" data-jump="timeline">Open Timeline Analysis →</button>
+            </div>
+            <div id="overviewTimelineViz" class="timeline-viz-box"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Recent Forensic Activity</h2>
+                <p class="panel-sub">Real events extracted from the latest triage run</p>
+              </div>
+              <button class="btn-link" data-jump="evidence">View Evidence →</button>
+            </div>
+            <div class="table-wrap compact">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Event</th>
+                    <th>File</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="recentActivityBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 2. Evidence Management -->
+      <section class="view-section" id="section-evidence">
+        <div class="two-col">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Case Configuration &amp; Triage Runner</h2>
+                <p class="panel-sub">Run Sequential, Thread+Queue, and Fork/Join engines on a real directory</p>
+              </div>
+            </div>
+            <form id="runConfigForm" class="form-grid">
+              <label>
+                <span>Case ID</span>
+                <input type="text" id="cfgCaseId" placeholder="CASE-2026-001" />
+              </label>
+              <label>
+                <span>Examiner</span>
+                <input type="text" id="cfgExaminer" placeholder="analyst" />
+              </label>
+              <label class="full-span">
+                <span>Target Evidence Directory</span>
+                <input type="text" id="cfgTargetDir" placeholder="Path to evidence folder (or upload files on the right)" />
+              </label>
+              <label class="full-span">
+                <span>Keywords (comma-separated)</span>
+                <input type="text" id="cfgKeywords" value="password,confidential,exfiltrate,bitcoin,ransom" />
+              </label>
+              <label>
+                <span>Worker Threads</span>
+                <input type="number" id="cfgThreads" min="1" max="64" value="4" />
+              </label>
+              <label>
+                <span>Benchmark Runs</span>
+                <input type="number" id="cfgRuns" min="1" max="10" value="2" />
+              </label>
+              <label class="checkbox-row full-span">
+                <input type="checkbox" id="cfgWarmup" checked />
+                <span>Include JVM &amp; filesystem cache warmup pass</span>
+              </label>
+              <div class="form-actions full-span">
+                <button type="submit" class="btn btn-blue">Execute Triage &amp; Benchmark</button>
+                <button type="button" class="btn btn-green" id="generateOnlyBtn">Generate Synthetic Evidence (80 files)</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Upload Evidence Files</h2>
+                <p class="panel-sub">Sanitized staging into the backend upload folder</p>
+              </div>
+              <button class="btn btn-danger-outline" id="clearUploadsBtn">Clear Staging</button>
+            </div>
+            <div class="dropzone" id="uploadDropzone">
+              <input type="file" id="fileInput" multiple hidden />
+              <div class="dropzone-icon">⬆</div>
+              <p><strong>Drop evidence files here</strong> or <button type="button" class="btn-link" id="browseFilesBtn">browse files</button></p>
+              <p class="muted" id="uploadDirLabel">Staging directory: —</p>
+            </div>
+            <div id="uploadFeedback" class="feedback-line"></div>
+            <div class="staged-list" id="stagedUploadsList"></div>
+          </article>
+        </div>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Evidence Inventory</h2>
+              <p class="panel-sub">Discovered artifacts with size, magic-byte type, and keyword hit totals</p>
+            </div>
+            <input type="search" id="inventoryFilter" class="search-input" placeholder="Filter by path or type..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Relative Path</th>
+                  <th>Size</th>
+                  <th>Detected Type</th>
+                  <th>Modified (UTC)</th>
+                  <th>Keyword Hits</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3. Hash Verification -->
+      <section class="view-section" id="section-hashing">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>SHA-256 Hash Verification</h2>
+              <p class="panel-sub">Verify a known SHA-256 hash against computed evidence digests via backend API</p>
+            </div>
+          </div>
+          <div class="verify-bar">
+            <input type="text" id="verifyHashInput" class="search-input wide mono" placeholder="Enter full or prefix SHA-256 hex digest to verify..." />
+            <button class="btn btn-blue" id="verifyHashBtn">Verify Digest</button>
+            <input type="search" id="hashFilter" class="search-input" placeholder="Filter table by filename or hash..." />
+          </div>
+          <div id="hashMatchNotice" class="feedback-line"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>File Path</th>
+                  <th>Size</th>
+                  <th>Type</th>
+                  <th>SHA-256 Digest</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="hashingBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 4. Metadata Analysis -->
+      <section class="view-section" id="section-metadata">
+        <div class="kpi-grid four-col">
+          <article class="kpi-card accent-blue">
+            <div class="kpi-label">Detected Categories</div>
+            <div class="kpi-value" id="metaCategoryTotal">0</div>
+            <div class="kpi-foot">Unique classifications</div>
+          </article>
+          <article class="kpi-card accent-green">
+            <div class="kpi-label">Hidden Files</div>
+            <div class="kpi-value" id="metaHiddenCount">0</div>
+            <div class="kpi-foot">Filesystem hidden attribute</div>
+          </article>
+          <article class="kpi-card accent-blue">
+            <div class="kpi-label">Read-Only Files</div>
+            <div class="kpi-value" id="metaReadOnlyCount">0</div>
+            <div class="kpi-foot">Non-writable attributes</div>
+          </article>
+          <article class="kpi-card accent-green">
+            <div class="kpi-label">Symlinks / Errors</div>
+            <div class="kpi-value" id="metaSymlinkErrorCount">0 / 0</div>
+            <div class="kpi-foot">Symbolic links &amp; read errors</div>
+          </article>
+        </div>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Filesystem &amp; Magic-Byte Metadata Analysis</h2>
+              <p class="panel-sub">Detailed BasicFileAttributes timestamps, extensions, and header signatures</p>
+            </div>
+            <div class="inline-form">
+              <select id="metaCategoryFilter" class="select-input">
+                <option value="ALL">All Categories</option>
+              </select>
+              <select id="metaAttrFilter" class="select-input">
+                <option value="ALL">All Attributes</option>
+                <option value="HIDDEN">Hidden Only</option>
+                <option value="READ_ONLY">Read-Only Only</option>
+                <option value="SYMLINK">Symlinks Only</option>
+              </select>
+              <input type="search" id="metaSearchInput" class="search-input" placeholder="Search path or MIME type..." />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Relative Path</th>
+                  <th>Ext</th>
+                  <th>Detected Type</th>
+                  <th>Size</th>
+                  <th>Created (UTC)</th>
+                  <th>Modified (UTC)</th>
+                  <th>Accessed (UTC)</th>
+                  <th>Flags</th>
+                </tr>
+              </thead>
+              <tbody id="metadataBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 5. Keyword Search -->
+      <section class="view-section" id="section-keywords">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Forensic Keyword Search</h2>
+              <p class="panel-sub">Case-insensitive UTF-8 scanning with line numbers and context snippets</p>
+            </div>
+            <div class="inline-form">
+              <input type="text" id="rerunKeywordsInput" class="search-input wide" placeholder="Update keywords (comma-separated)..." />
+              <button class="btn btn-green" id="rerunKeywordsBtn">Re-Scan Evidence</button>
+            </div>
+          </div>
+          <div class="filter-bar">
+            <input type="search" id="keywordFilter" class="search-input" placeholder="Filter matched files, keywords, or snippets..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>File Path</th>
+                  <th>Keyword</th>
+                  <th>Hits</th>
+                  <th>Line Numbers</th>
+                  <th>Matched Snippet</th>
+                </tr>
+              </thead>
+              <tbody id="keywordsBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 6. Timeline Analysis -->
+      <section class="view-section" id="section-timeline">
+        <article class="panel dark-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Chronological Timeline Distribution</h2>
+              <p class="panel-sub">Sorted deterministically by SequentialMergeSort &amp; ParallelMergeSort</p>
+            </div>
+          </div>
+          <div id="fullTimelineChart" class="timeline-viz-box large"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Forensic Timeline Events</h2>
+              <p class="panel-sub">Filter by CREATED, MODIFIED, ACCESSED, or KEYWORD_HIT</p>
+            </div>
+            <div class="inline-form">
+              <select id="timelineTypeFilter" class="select-input">
+                <option value="ALL">All Event Types</option>
+                <option value="CREATED">CREATED</option>
+                <option value="MODIFIED">MODIFIED</option>
+                <option value="ACCESSED">ACCESSED</option>
+                <option value="KEYWORD_HIT">KEYWORD_HIT</option>
+              </select>
+              <input type="search" id="timelineSearchInput" class="search-input" placeholder="Filter by file or detail..." />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp (UTC)</th>
+                  <th>Event Type</th>
+                  <th>Relative Path</th>
+                  <th>Detail</th>
+                </tr>
+              </thead>
+              <tbody id="timelineBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 7. Performance Analytics -->
+      <section class="view-section" id="section-performance">
+        <article class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Parallel Performance Analytics</h2>
+              <p class="panel-sub">Sequential Baseline vs. Threads + Synchronized EvidenceTaskQueue vs. Fork/Join + Parallel Merge Sort</p>
+            </div>
+            <div class="inline-form">
+              <label class="inline-label">Threads: <input type="number" id="benchThreadsInput" min="1" max="64" value="4" class="num-input" /></label>
+              <label class="inline-label">Runs: <input type="number" id="benchRunsInput" min="1" max="10" value="3" class="num-input" /></label>
+              <button class="btn btn-blue" id="rebenchmarkBtn">Run Benchmark</button>
+            </div>
+          </div>
+          <div id="equivalenceBanner" class="equiv-box">Run a benchmark to verify Sequential vs. Parallel equivalence.</div>
+          <div class="perf-cards" id="perfDetailCards"></div>
+          <div class="dark-panel inner-chart">
+            <div id="perfDetailChart" class="chart-box tall"></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Execution Mode</th>
+                  <th>Threads</th>
+                  <th>Triage (ms)</th>
+                  <th>Sort (ms)</th>
+                  <th>Total (ms)</th>
+                  <th>Speedup</th>
+                  <th>Efficiency</th>
+                  <th>Throughput</th>
+                  <th>Files/s</th>
+                  <th>Queue Waits</th>
+                </tr>
+              </thead>
+              <tbody id="performanceBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 8. Reports (PDF / CSV / MD / JSON) -->
+      <section class="view-section" id="section-reports">
+        <div class="two-col reports-layout">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Exported Case Reports</h2>
+                <p class="panel-sub" id="reportsDirLabel">PDF, CSV, Markdown, and JSON artifacts</p>
+              </div>
+            </div>
+            <div id="reportsList" class="reports-list"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="reportPreviewTitle">Report Preview</h2>
+                <p class="panel-sub">Inspect or download generated forensic case reports</p>
+              </div>
+              <a id="reportDownloadLink" class="btn btn-green disabled" href="#" download>Download</a>
+            </div>
+            <div id="reportPreviewContainer">
+              <pre class="report-preview" id="reportPreviewContent">Select a report on the left to inspect or download it.</pre>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

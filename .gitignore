@@ -6,6 +6,7 @@ build/
 
 # Generated forensic demo datasets & local case reports
 demo-evidence/
+uploaded-evidence/
 reports/
 
 # IDE & OS artifacts

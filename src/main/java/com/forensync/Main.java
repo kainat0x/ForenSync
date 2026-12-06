@@ -7,6 +7,8 @@ import com.forensync.report.CaseReportExporter;
 import com.forensync.report.CaseReportExporter.ExportedFiles;
 import com.forensync.report.ConsolePrinter;
 import com.forensync.util.SampleEvidenceGenerator;
+import com.forensync.web.DashboardServer;
+import com.forensync.web.DashboardService;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -39,9 +41,12 @@ public final class Main {
         }
 
         Path targetDir = getPathArg(args, "--target", sampleDir);
-        if (targetDir == null) {
+        boolean dashboardMode = hasFlag(args, "--dashboard");
+        int port = getIntArg(args, "--port", 8080);
+
+        if (!dashboardMode && targetDir == null) {
             printUsage();
-            System.err.println("\nError: Provide --target <dir> or --generate-sample <dir>.");
+            System.err.println("\nError: Provide --target <dir>, --generate-sample <dir>, or --dashboard.");
             System.exit(1);
             return;
         }
@@ -64,6 +69,34 @@ public final class Main {
         int sortThreshold = getIntArg(args, "--sort-threshold", 256);
         int runs = getIntArg(args, "--runs", 1);
         boolean warmup = !hasFlag(args, "--no-warmup");
+
+        if (dashboardMode) {
+            DashboardService service = new DashboardService(
+                    Path.of("uploaded-evidence"),
+                    outputDir,
+                    Path.of("demo-evidence")
+            );
+            if (targetDir != null) {
+                TriageConfig initialConfig = new TriageConfig(
+                        caseId, examiner, targetDir, outputDir, keywords,
+                        threads, queueCapacity, fjThreshold, sortThreshold,
+                        10L * 1024L * 1024L, runs, warmup
+                );
+                service.runSynchronously(initialConfig);
+            }
+            DashboardServer server = new DashboardServer(port, service, null);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                server.close();
+                service.close();
+            }));
+            server.start();
+            System.out.println("============================================================================");
+            System.out.println("  ForenSync Web Dashboard running at: " + server.getBaseUrl());
+            System.out.println("  Press Ctrl+C to stop the server.");
+            System.out.println("============================================================================");
+            Thread.currentThread().join();
+            return;
+        }
 
         TriageConfig config = new TriageConfig(
                 caseId,
@@ -144,6 +177,8 @@ public final class Main {
                   --generate-sample <dir>  Generate deterministic synthetic evidence files in <dir>
                   --sample-files <n>       Number of synthetic files to generate (default: 120)
                   --sample-kb <n>          Approx size in KB per synthetic file (default: 64)
+                  --dashboard              Start the interactive web dashboard server
+                  --port <n>               Web dashboard port (default: 8080)
                   --help, -h               Show this help message
                 """);
     }

@@ -22,11 +22,17 @@ ForenSync is a Java 21 digital forensics triage and concurrency benchmarking too
      $$\text{Speedup } S_p = \frac{T_{\text{seq}}}{T_{\text{par}}}, \qquad \text{Efficiency } E_p = \frac{S_p}{p} \times 100\%$$
    - **`EquivalenceVerifier`** validates that both parallel engines produce the exact same file count, byte totals, SHA-256 hashes, keyword hit counts, and sorted timeline as the sequential baseline.
 
-4. **Case Report Exports (`CaseReportExporter`)**
+4. **Case Report Exports (`CaseReportExporter` & `PdfReportWriter`)**
+   - `case-report.pdf` — Formatted PDF 1.4 forensic case report (via dashboard / web API)
    - `case-report.md` — Executive summary, benchmark table, keyword hit table, inventory & timeline preview
    - `case-report.json` — Machine-readable benchmark metrics and full evidence inventory
    - `evidence-inventory.csv` — Spreadsheet-ready file metadata and SHA-256 hashes
    - `forensic-timeline.csv` — Complete chronologically sorted timeline
+
+5. **Interactive Web Dashboard (`com.forensync.web`)**
+   - Zero-dependency embedded **Java 21 `HttpServer`** (`DashboardServer`) connected directly to `PerformanceComparator`, `FileHasher`, `MetadataReader`, `KeywordSearcher`, and `CaseReportExporter` / `PdfReportWriter`.
+   - Light/dark mixed theme with green and blue accents featuring **7 forensic views + Reports**:
+     - **Overview**, **Evidence Management** (real file upload + synthetic generator + runner), **Hash Verification** (`/api/hash/verify`), **Metadata Analysis**, **Keyword Search**, **Timeline Analysis**, **Performance Analytics**, and **Reports (PDF / CSV / MD / JSON)**.
 
 ---
 
@@ -40,7 +46,8 @@ ForenSync/
 ├── scripts/
 │   ├── build.ps1
 │   ├── test.ps1
-│   └── run-demo.ps1
+│   ├── run-demo.ps1
+│   └── run-dashboard.ps1
 ├── src/
 │   ├── main/java/com/forensync/
 │   │   ├── Main.java
@@ -51,7 +58,9 @@ ForenSync/
 │   │   ├── model/          (BenchmarkResult, EvidenceFileRecord, ExecutionMode, KeywordMatch, TimelineEvent, TriageConfig)
 │   │   ├── report/         (CaseReportExporter, ConsolePrinter)
 │   │   ├── sort/           (SequentialMergeSort, ParallelMergeSort)
-│   │   └── util/           (SampleEvidenceGenerator)
+│   │   ├── util/           (SampleEvidenceGenerator)
+│   │   └── web/            (DashboardServer, DashboardService, DashboardJsonSerializer, PdfReportWriter)
+│   ├── main/resources/web/ (index.html, styles.css, app.js)
 │   └── test/java/com/forensync/
 │       ├── TestRunner.java
 │       ├── Assertions.java
@@ -85,6 +94,22 @@ java -cp out\main com.forensync.Main `
   --threads 8 `
   --runs 3 `
   --case-id "IR-2026-042"
+```
+
+### 4. Launch the Interactive Web Dashboard
+Start the embedded Java 21 `HttpServer` dashboard (default port `8080`):
+```powershell
+.\scripts\run-dashboard.ps1
+```
+Then open `http://127.0.0.1:8080` in your browser.
+
+To launch the dashboard pre-loaded with an existing evidence directory:
+```powershell
+.\scripts\run-dashboard.ps1 -Port 8080 -Target C:\path\to\evidence -Threads 8
+```
+Or invoke directly via `java`:
+```powershell
+java -cp out\main com.forensync.Main --dashboard --port 8080
 ```
 
 ---
