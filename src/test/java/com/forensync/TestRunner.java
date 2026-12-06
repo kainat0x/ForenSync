@@ -21,7 +21,7 @@ public final class TestRunner {
 
     public static void main(String[] args) {
         List<Class<?>> suites = List.of(
-                FileHasherTest.class, IntegrityVerifierTest.class,
+                FileHasherTest.class, IntegrityVerifierTest.class, GpuCapabilityTest.class,
                 MetadataReaderTest.class,
                 KeywordSearcherTest.class,
                 EvidenceTaskQueueTest.class,
@@ -81,4 +81,5 @@ public final class TestRunner {
         System.out.println("ALL TESTS PASSED.");
     }
 }
+
 
